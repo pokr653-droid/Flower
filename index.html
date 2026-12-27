@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<title>Цветок для тебя</title>
+<meta name="claude:search" content="Анимация объёмного цветка из слов «для тебя» на чёрном фоне: раскрывается, вращается, светится и рассыпается на частицы. Внизу окно с прокручивающимся кодом. Открытка, ASCII-арт.">
+<style>
+:root{color-scheme:dark}
+html,body{height:100%;margin:0}
+body{background:#000;overflow:hidden;font-family:ui-monospace,Menlo,Consolas,monospace;display:flex;flex-direction:column}
+canvas{display:block;width:100%;flex:1;min-height:0;cursor:pointer}
+#w{margin:0 16px 16px;background:#111218;border:1px solid #262833;border-radius:14px;color:#c9ccd8;font-size:11px;overflow:hidden;flex:none}
+#h{padding:10px 14px;border-bottom:1px solid #262833;color:#7d8090;display:flex;gap:6px;align-items:center}
+#h i{width:10px;height:10px;border-radius:50%}
+#code{height:90px;overflow:hidden}
+#code div{white-space:pre;line-height:18px;padding:0 10px}
+#code b{color:#e87d94;font-weight:400}
+#code .on{background:#1b1d27}
+#code span{display:inline-block;width:22px;color:#4a4d5c}
+</style>
+<canvas id="c" role="img" aria-label="Цветок из слов «для тебя»"></canvas>
+<div id="w"><div id="h"><i style="background:#ff5f57"></i><i style="background:#febc2e"></i><i style="background:#28c840"></i>&nbsp; bloom.py — main()</div><div id="code"></div></div>
+<script>
+const SRC=`import math
+WORD = "для*тебя*"
+LAYERS = [(3, .42), (4, .58), (5, .76), (5, .92), (6, 1.05)]
+
+def ease(x):
+    x = min(1, max(0, x))
+    return x * x * (3 - 2 * x)
+
+def petal(layer, i, u, v, bloom):
+    k, length = LAYERS[layer]
+    phi = math.tau * i / k + layer * 0.7
+    tilt = mix(0.08, 0.3 + layer * 0.26, bloom)
+    width = length * math.sin(math.pi * u) ** 0.5
+    return rotate(phi, curve(u * length, tilt), v * width)
+
+def render(screen, t):
+    bloom = ease((t - 0.7) / 4.3)
+    for layer, (k, _) in enumerate(LAYERS):
+        for i in range(k):
+            for u, v in grid(16, 13):
+                point, normal = petal(layer, i, u, v, bloom)
+                x, y, depth = project(point, yaw=t * 0.4)
+                screen.put(x, y, WORD, shade(normal), depth)
+    screen.glow(radius=5, strength=0.55)
+
+def main():
+    screen = Screen(title="для тебя")
+    while screen.open:
+        t = screen.time % 15
+        render(screen, t) if t < 10.6 else dissolve(screen, t)
+        screen.flip(fps=60)`.split('\n');
+const code=document.getElementById('code');
+code.innerHTML=SRC.map((l,i)=>'<div><span>'+(i+1)+'</span>'+l.replace(/\b(def|for|in|return|import|while|if|else)\b/g,'<b>$1</b>')+'</div>').join('');
+const cv=document.getElementById('c'),g=cv.getContext('2d'),WORD='для*тебя*';
+const glow=document.createElement('canvas'),gg=glow.getContext('2d');
+const atlas=document.createElement('canvas'),ag=atlas.getContext('2d');
+const N=32,chars=[...new Set(WORD)];
+let W,H,D,cw,ch,cols,rows,start=performance.now(),parts=null,line=-1;
+function color(l){
+  const s=[[0,[45,0,18]],[.35,[150,10,62]],[.62,[240,40,125]],[.8,[255,135,185]],[1,[255,255,255]]];
+  let i=1;while(s[i][0]<l)i++;
+  const [a,A]=s[i-1],[b,B]=s[i],f=(l-a)/(b-a);
+  return 'rgb('+A.map((v,j)=>Math.round(v+(B[j]-v)*f))+')';
+}
+function size(){
+  D=Math.min(devicePixelRatio||1,2);W=cv.clientWidth;H=cv.clientHeight;
+  cv.width=W*D;cv.height=H*D;g.setTransform(D,0,0,D,0,0);
+  cw=Math.max(3.6,Math.min(W,H)/88);ch=cw*1.6;cols=Math.ceil(W/cw);rows=Math.ceil(H/ch);
+  glow.width=Math.ceil(W/5);glow.height=Math.ceil(H/5);
+  const aw=Math.ceil(cw*D),ah=Math.ceil(ch*D);
+  atlas.width=aw*chars.length;atlas.height=ah*N;
+  ag.font=`bold ${ch*D}px ui-monospace,Menlo,Consolas,monospace`;ag.textBaseline='top';
+  for(let s=0;s<N;s++){ag.fillStyle=color(s/(N-1));chars.forEach((c,i)=>ag.fillText(c,i*aw,s*ah))}
+  parts=null;
+}
+function draw(c,x,y,s,size){
+  const aw=Math.ceil(cw*D),ah=Math.ceil(ch*D);
+  g.drawImage(atlas,chars.indexOf(c)*aw,s*ah,aw,ah,x,y,aw/D*size,ah/D*size);
+}
+const ease=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x)};
+const L=[[3,.34,.66],[4,.52,.64],[5,.72,.60],[5,.92,.62],[5,1.1,.62]];
+function build(t){
+  const n=cols*rows,z=new Float32Array(n).fill(-1e9),sh=new Int8Array(n).fill(-1),id=new Int16Array(n);
+  let cur=0;
+  const bloom=ease((t-.7)/4.3),grow=.25+.75*ease((t-.2)/2.6);
+  const R=Math.min(W*.41,H*.45)*grow,yaw=t*.4,p=1.02,cp=Math.cos(p),sp=Math.sin(p);
+  function proj(q){
+    const x=q[0]*Math.cos(yaw)-q[2]*Math.sin(yaw),zz=q[0]*Math.sin(yaw)+q[2]*Math.cos(yaw);
+    return [x,zz*sp-q[1]*cp,zz*cp+q[1]*sp];
+  }
+  function plot(s,l){
+    const k=1+s[2]*.1,c=Math.floor((W/2+s[0]*R*k)/cw),r=Math.floor((H*.53+s[1]*R*k)/ch);
+    if(c<0||r<0||c>=cols||r>=rows)return;
+    const i=r*cols+c;
+    if(s[2]>z[i]){z[i]=s[2];id[i]=cur;sh[i]=Math.round(Math.max(.08,Math.min(1,l))*(N-1))}
+  }
+  L.forEach(([k,len,wid],li)=>{
+    const tilt=.08+(.18+li*.23)*bloom;
+    for(let i=0;i<k;i++){
+      cur++;
+      const phi=Math.PI*2*i/k+li*.7,c=Math.cos(phi),s=Math.sin(phi);
+      const at=(u,v)=>{
+        const a=tilt*(.55+.75*u*u),d=len*u;
+        const w=len*wid*Math.sqrt(Math.sin(Math.PI*Math.min(.93,u*.82+.04)))*(.6+.4*bloom);
+        const rad=d*Math.sin(a)-v*v*w*.22*(1-bloom*.6),y=d*Math.cos(a)+v*v*w*.3-.25;
+        return [c*rad-s*v*w,y,s*rad+c*v*w];
+      };
+      const NU=46,NV=44;
+      for(let iu=1;iu<=NU;iu++)for(let iv=0;iv<=NV;iv++){
+        const u=iu/NU,v=iv/NV*2-1;
+        const P=at(u,v),A=at(u+.02,v),B=at(u,v+.04);
+        const a=[A[0]-P[0],A[1]-P[1],A[2]-P[2]],b=[B[0]-P[0],B[1]-P[1],B[2]-P[2]];
+        let nx=a[1]*b[2]-a[2]*b[1],ny=a[2]*b[0]-a[0]*b[2],nz=a[0]*b[1]-a[1]*b[0];
+        const m=Math.hypot(nx,ny,nz)||1,nr=proj([nx/m,ny/m,nz/m]);
+        const flip=nr[2]<0?-1:1;
+        const diff=Math.max(0,flip*(-.5*nr[0]-.6*nr[1]+.62*nr[2]));
+        const rim=Math.max(0,(u-.86)*3)+Math.max(0,(Math.abs(v)-.86)*2.4)*u;
+        plot(proj(P),(.08+.55*u*u+.12*diff)*(.55+.45*u)+.55*Math.pow(Math.max(0,-c*Math.cos(yaw)*.7+s*Math.sin(yaw)*.7+c*Math.sin(yaw)*-.0+.3*diff),2)*u+(u>.93?.3:0));
+      }
+    }
+  });
+  const out=sh.slice();
+  for(let r=1;r<rows-1;r++)for(let c=1;c<cols-1;c++){
+    const i=r*cols+c;if(sh[i]<0)continue;
+    for(const j of [i-1,i+1,i-cols,i+cols]){
+      if(sh[j]<0||id[j]===id[i])continue;
+      if(z[j]>z[i]){out[i]=Math.max(1,sh[i]*.25);break}
+      
+    }
+  }
+  return {sh:out,R};
+}
+function frame(now){
+  const t=window.FIXED??((now-start)/1000)%15;
+  const ln=Math.floor(now/350)%SRC.length;
+  if(ln!==line){
+    if(line>=0)code.children[line].className='';
+    line=ln;code.children[ln].className='on';code.scrollTop=(ln-2)*18;
+  }
+  g.fillStyle='#000';g.fillRect(0,0,W,H);
+  if(t<10.6){
+    parts=null;
+    if(t>.2){
+      const {sh}=build(t);
+      for(let r=0;r<rows;r++)for(let c=0;c<cols;c++){
+        const s=sh[r*cols+c];
+        if(s>=0)draw(WORD[(c+r*3)%WORD.length],c*cw,r*ch,s,1);
+      }
+    }
+  }else{
+    if(!parts){
+      const {sh}=build(10.6);parts=[];
+      for(let i=0;i<sh.length;i+=2){
+        if(sh[i]<0)continue;
+        const x=(i%cols)*cw,y=Math.floor(i/cols)*ch,a=Math.atan2(y-H*.5,x-W/2)+(Math.random()-.5);
+        const v=20+Math.random()*120;
+        parts.push({x,y,vx:Math.cos(a)*v+30,vy:Math.sin(a)*v-30,s:sh[i],life:1+Math.random()*2.4});
+      }
+    }
+    const e=t-10.6;
+    for(const p of parts){
+      const f=1-e/p.life;if(f<=0)continue;
+      g.globalAlpha=f;
+      draw('*',p.x+p.vx*e+Math.sin(e*3+p.y)*6,p.y+p.vy*e+12*e*e,p.s,.4+f*.6);
+    }
+    g.globalAlpha=1;
+  }
+  gg.clearRect(0,0,glow.width,glow.height);gg.drawImage(cv,0,0,glow.width,glow.height);
+  g.globalCompositeOperation='lighter';g.globalAlpha=.6;g.drawImage(glow,0,0,W,H);
+  g.globalAlpha=1;g.globalCompositeOperation='source-over';
+  requestAnimationFrame(frame);
+}
+size();addEventListener('resize',size);
+cv.addEventListener('pointerdown',()=>{start=performance.now();parts=null});
+requestAnimationFrame(frame);
+</script>
+<script>window.Telegram?.WebApp?.ready();window.Telegram?.WebApp?.expand();</script>
+</html>
